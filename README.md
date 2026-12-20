@@ -6,7 +6,7 @@ English only for now. Record a short script, preview the clone, save it as a pre
 
 ## How it works
 
-See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the full plan and [docs/RESEARCH.md](docs/RESEARCH.md) for the reasoning.
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for how it works and what is novel.
 
 ## Quick start
 

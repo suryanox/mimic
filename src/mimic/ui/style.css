@@ -1,0 +1,77 @@
+@import url('https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&display=swap');
+
+:root {
+  --ink: #1C2230;
+  --muted: #5B6475;
+  --line: #D5DAE1;
+  --fog: #EDEFF2;
+  --accent: #2F4BFF;
+  --serif: 'Newsreader', Georgia, 'Times New Roman', serif;
+}
+
+.gradio-container { width: min(1040px, 100%) !important; max-width: 1040px !important; margin: 0 auto !important; padding-bottom: 3rem !important; }
+footer { display: none !important; }
+
+/* Header */
+.mimic-header { padding: 1.5rem 0 0.5rem; }
+.mimic-header h1 {
+  font-family: var(--serif); font-weight: 500; font-size: 2.6rem;
+  letter-spacing: -0.02em; line-height: 1; margin: 0; color: var(--ink);
+}
+.mimic-header p { color: var(--muted); margin: 0.5rem 0 0; font-size: 1rem; }
+
+/* Tabs */
+button[role="tab"] { font-size: 1rem !important; font-weight: 500 !important; padding: 0.7rem 1.1rem !important; color: var(--muted) !important; }
+button[role="tab"][aria-selected="true"] { color: var(--ink) !important; }
+
+/* Script reading panel */
+.script-panel {
+  background: #fff; border: 1px solid var(--line); border-radius: 6px;
+  padding: 1.75rem 2rem; max-height: 680px; overflow-y: auto;
+}
+.script-panel .intro {
+  color: var(--muted); font-size: 0.95rem; line-height: 1.55;
+  border-bottom: 1px solid #E3E7EC; padding-bottom: 1.1rem; margin-bottom: 1.4rem;
+}
+.script-panel p.line {
+  font-family: var(--serif); font-size: 1.35rem; line-height: 1.6;
+  color: var(--ink); margin: 0 0 1.2rem; max-width: 58ch;
+}
+
+/* Right-hand controls */
+.section-title { font-family: var(--serif); font-size: 1.5rem; font-weight: 500; color: var(--ink); margin-bottom: 0.25rem; }
+.hint { color: var(--muted); font-size: 0.92rem; line-height: 1.5; }
+
+/* Result card with the match meter */
+#results { margin-top: 1.5rem; }
+.result { background: #fff; border: 1px solid var(--line); border-radius: 6px; padding: 1.5rem 1.75rem; }
+.result .name { color: var(--muted); font-size: 0.95rem; margin-bottom: 0.6rem; }
+.result .head { display: flex; align-items: baseline; gap: 1.1rem; flex-wrap: wrap; }
+.result .pct { font-family: var(--serif); font-size: 4rem; line-height: 1; font-weight: 500; color: var(--ink); letter-spacing: -0.02em; }
+.result .pct small { font-size: 1.8rem; margin-left: 2px; color: var(--muted); }
+.result .msg { font-size: 1.1rem; color: var(--ink); }
+.result .track { height: 10px; background: #E3E7EC; border-radius: 5px; margin-top: 1.4rem; overflow: hidden; }
+.result .fill { height: 100%; border-radius: 5px; }
+.result .ends { display: flex; justify-content: space-between; font-size: 0.85rem; color: var(--muted); margin-top: 0.45rem; }
+.result .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 1.1rem; margin: 1.5rem 0 0; padding-top: 1.25rem; border-top: 1px solid #E3E7EC; }
+.result .stats dt { color: var(--muted); font-size: 0.85rem; }
+.result .stats dd { margin: 0.2rem 0 0; font-size: 1.2rem; font-variant-numeric: tabular-nums; }
+.result .note { background: #FBF3E2; border-left: 3px solid #B7791F; padding: 0.55rem 0.8rem; margin-top: 0.9rem; font-size: 0.92rem; }
+.empty { color: var(--muted); padding: 0.75rem 0; }
+
+/* Recorder: Gradio gives this block a heavy border of its own; match the rest of the group */
+.recorder { border: 1px solid var(--line) !important; }
+
+/* Our own HTML cards line up with Gradio's blocks instead of sitting inside extra padding */
+.flush { padding: 0 !important; border: 0 !important; background: transparent !important; box-shadow: none !important; }
+.flush .html-container { padding: 0 !important; }
+
+/* Table: use the interface font, not monospace */
+.table-wrap, .table-wrap * { font-family: var(--font) !important; }
+.table-wrap th { font-weight: 600 !important; }
+
+@media (max-width: 768px) {
+  .script-panel { max-height: 420px; padding: 1.1rem; }
+  .script-panel p.line { font-size: 1.15rem; }
+  .result .pct { font-size: 3rem; }
+}

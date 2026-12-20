@@ -1,94 +1,75 @@
 # Architecture
 
-## Principles
-
-- Engine-agnostic: every TTS model sits behind one interface (`Engine`). The evaluation harness and prompt search never import a specific model.
-- Measure first: nothing ships without a held-out score (similarity, WER, naturalness).
-- Local first: runs on-device (Apple Silicon via MLX where possible). Single Python process with a Gradio UI.
-
 ## Overview
 
 ```mermaid
 flowchart LR
-    UI["ui/ (Gradio)"]
-
-    subgraph Core
-        AUDIO["audio/<br/>segment, quality, features"]
-        SEL["selection/<br/>prompt search"]
-        EVAL["eval/<br/>similarity, WER, UTMOS, calibration"]
-        PRE["presets/<br/>store"]
-    end
-
     subgraph Engines
-        ENG["engines/base.py<br/>Engine protocol"]
-        OV["OmniVoice"]
-        QW["Qwen3-TTS"]
+        ENG["engines/<br/>Engine protocol"]
+        OV["OmniVoice<br/>(built)"]
+        QW["Qwen3-TTS<br/>(stub)"]
+        ENG --- OV
+        ENG --- QW
     end
 
-    DATA[("data/presets")]
-
-    UI --> AUDIO
-    UI --> SEL
-    UI --> PRE
-    UI -->|generate| ENG
-    AUDIO --> EVAL
+    UI["ui/<br/>Gradio app"] --> PIPE["pipeline.py<br/>build_voice, generate"]
+    PIPE --> AUDIO["audio/<br/>quality checks, segmentation"]
+    PIPE --> SEL["selection/<br/>candidates, prompt search"]
+    PIPE --> EVAL["eval/<br/>similarity, WER, naturalness, calibration"]
+    PIPE --> PRE["presets/<br/>store"]
+    PIPE --> ENG
     SEL --> ENG
     SEL --> EVAL
-    PRE --> DATA
-    ENG --- OV
-    ENG --- QW
+    PRE --> DATA[("data/presets")]
 ```
 
 ## Pipeline
 
 ```mermaid
 flowchart TD
-    A["Record script (UI)"] --> B["Normalize + quality checks"]
-    B -->|fails checks| A
-    B --> C["Segment into 3-10 s clips"]
-    C --> D{"Split clips"}
-    D --> E["Prompt pool"]
-    D --> F["Held-out set<br/>(scoring only, never a prompt)"]
-    E --> G["Build candidate prompts"]
-    G --> H["Probe synthesis per candidate (engine)"]
-    H --> I["Score vs held-out:<br/>similarity, WER, naturalness, copy penalty"]
-    F --> I
-    I --> J["Rank, pick best prompt(s)"]
-    J --> K["Preview in UI"]
-    K -->|not good enough| A
-    K -->|good enough| L["Save preset"]
-    L --> M["Generate: preset + text -> engine -> wav"]
-    J -.->|optional| N["Train LoRA, keep only if it beats best prompt on held-out"]
-    N -.-> L
+    A["Record or upload 2-3 min of the script"] --> B["Quality check"]
+    B -->|too short or too noisy| A
+    B --> C["Split on pauses, transcribe each clip with Whisper"]
+    C --> D{"Interleave"}
+    D --> E["Prompt clips"]
+    D --> F["Held-out clips<br/>(scoring only, never a prompt)"]
+    F --> G["Measure your own-voice ceiling<br/>(held-out vs held-out)"]
+    E --> H["Keep the clips closest to the centroid of your voice"]
+    H --> I["For each candidate: encode as a prompt,<br/>synthesize probe sentences"]
+    I --> J["Score vs held-out audio:<br/>speaker similarity and word errors"]
+    F --> J
+    J --> K["Rank, keep the top 3 prompts"]
+    K --> L["Render a preview with the best prompt<br/>and score it (match %, WER, naturalness)"]
+    G --> L
+    L --> M{"Good enough?"}
+    M -->|no| A
+    M -->|yes| N["Save voice as a preset"]
+    N --> O["Speak: preset + text, wav out"]
+    K -.->|planned| P["Train a per-user LoRA, keep it only if it<br/>beats the best prompt on held-out audio"]
+    P -.-> N
 ```
 
-## Components
+## How we do it
 
-### audio/
-- `io.py`: load/save/resample to the engine's sample rate (OmniVoice: 24 kHz).
-- `segment.py`: split by silence/VAD into 3-10 s clips aligned to the script text.
-- `quality.py`: SNR, clipping, silence ratio, loudness. Reject or warn.
-- `features.py`: voice profile: per-clip speaker embeddings (centroid + spread), F0 stats, speaking rate, pauses, energy.
+1. **Record.** The user reads a fixed script (about 2.5 minutes) into the app, or uploads a recording.
+2. **Prepare.** The recording is checked for length, noise, and clipping, split on pauses into 3-10 second clips, and each clip is transcribed. Every third clip is held out.
+3. **Search.** Held-out clips are never used as prompts. The remaining clips are candidate voice prompts. Each candidate is encoded by the TTS model and used to speak a few fixed test sentences.
+4. **Score.** Each output is scored against the held-out real clips: speaker similarity (WavLM speaker-verification embedding) and word error rate (Whisper). The best prompts are kept.
+5. **Calibrate.** Raw similarity means little on its own, so we measure how similar the user's own clips are to each other (the ceiling) and report the clone as a percentage of that.
+6. **Preview and save.** The user hears the clone, tries their own sentences, and saves or discards it. A saved voice is a folder of prompts and scores, reused for any text.
 
-### engines/
-- `base.py`: `Engine` protocol: `prepare_prompt(audio, text) -> Prompt`, `synthesize(prompt, text) -> Audio`.
-- `omnivoice.py`: first engine (MLX on Apple Silicon, PyTorch/MPS fallback).
-- `qwen3.py`: challenger engine.
+The TTS model (OmniVoice) is used as is, behind a small `Engine` interface, so other models can be swapped in and compared with the same scoring.
 
-### eval/
-- `similarity.py`: speaker verification embedding cosine (WavLM-based ECAPA-TDNN, same family used in the OmniVoice paper).
-- `intelligibility.py`: Whisper WER.
-- `naturalness.py`: UTMOS.
-- `calibration.py`: per-user ceiling (real vs real) and floor (user vs impostor bank). Report clone quality as a fraction between floor and ceiling.
-- `report.py`: one-call report for a clone.
+## What is novel
 
-### selection/
-- `candidates.py`: build candidate prompts (single clips, short concatenations).
-- `probe.py`: probe sentence set (varied lengths, questions, digits).
-- `search.py`: score every candidate, return ranked list.
+We do not train a new voice model. The contribution is how a short, noisy recording is turned into a good, measurably checked voice.
 
-### presets/
-- `store.py`: a preset is a directory: `prompt` (engine-specific), `clips/`, `profile.json`, `scores.json`, optional `adapter/` (LoRA).
+| Idea | Status |
+|---|---|
+| **Closed-loop prompt search on the user's own recording.** Instead of using one arbitrary clip as the reference, try many and keep the one that sounds most like the user. | Built. Choosing prompts by synthesizing test sentences is already published, so this is an application, not a new method. |
+| **Scoring against held-out real audio.** The user's own unused clips are the ground truth, so a clone that merely copies its prompt cannot score well. | Built. |
+| **Per-user calibration.** A voice is scored as a fraction of how consistent the user already is, not by a raw number. | Built. Without a bank of other speakers (`data/impostors/`) the floor is unavailable and the score is relative to the ceiling only. |
+| **Gated per-user LoRA.** Use the full recording to fine-tune a small adapter, and ship it only if it beats the best prompt on held-out audio. | Planned. |
+| **Hypernetwork-generated LoRA.** Predict adapter weights from the full recording in one pass, with no per-user training. | Idea only. Needs GPU training. Not checked against the literature, so novelty is unverified. |
 
-### ui/
-- `app.py`: Gradio app with tabs: Record (script reader + mic), Preview (play clone + scores), Presets (list/save/delete), Generate (preset + text -> audio). Calls the Python modules directly; no separate server.
+Numbers are from the user's own recording, so they are only comparable between candidates for the same user, not with published benchmark scores.

@@ -1,17 +1,24 @@
-"""Gradio app: Create voice -> preview/save -> Presets -> Generate.
+"""Gradio app: Create a voice, manage saved voices, speak text with them.
 
 Run:  mimic ui     (or: python -m mimic.ui.app)
+
+Gradio 6: theme and css go to launch(), not gr.Blocks().
 """
 
 from __future__ import annotations
 
+import html
+from pathlib import Path
+
 import gradio as gr
 
 from mimic import paths
-from mimic.pipeline import QUALITY_PRESETS, build_voice, generate
+from mimic.pipeline import QUALITY_PRESETS, BuildResult, build_voice, generate
 from mimic.presets.store import PresetStore
+from mimic.ui.theme import ACCENT, THEME
 
 STORE = PresetStore()
+CSS = (Path(__file__).parent / "style.css").read_text()
 _engine = None
 
 
@@ -25,10 +32,77 @@ def get_engine():
     return _engine
 
 
+# ---- Content helpers ----------------------------------------------------------------------
+
+HEADER = (
+    '<div class="mimic-header"><h1>mimic</h1>'
+    "<p>Clone your own voice. Generation runs on this computer.</p></div>"
+)
+
+
 def _script_text() -> str:
     if paths.SCRIPT.exists():
         return paths.SCRIPT.read_text()
     return "Read a few paragraphs out loud for about two and a half minutes."
+
+
+def _script_html() -> str:
+    head, sep, body = _script_text().partition("---")
+    if not sep:
+        head, body = "", head
+    intro = f'<div class="intro">{html.escape(" ".join(head.split()))}</div>' if head.strip() else ""
+    lines = "".join(
+        f'<p class="line">{html.escape(" ".join(p.split()))}</p>'
+        for p in body.split("\n\n")
+        if p.strip()
+    )
+    return f'<div class="script-panel">{intro}{lines}</div>'
+
+
+def _verdict(norm: float) -> tuple[str, str]:
+    if norm >= 0.90:
+        return "Very close to your real voice.", "#2E7D5B"
+    if norm >= 0.80:
+        return "Close. Small differences remain.", ACCENT
+    return "Noticeable gap. Try again in a quieter room, or with a longer recording.", "#B7791F"
+
+
+def _result_html(r: BuildResult) -> str:
+    s = r.scores
+    norm = s.extra.get("similarity_normalized")
+    parts = [f'<div class="result"><div class="name">{html.escape(r.preset.name)}</div>']
+    if norm is not None:
+        message, color = _verdict(norm)
+        pct = max(0.0, min(norm, 1.0)) * 100
+        parts.append(
+            f'<div class="head"><span class="pct">{norm * 100:.0f}<small>%</small></span>'
+            f'<span class="msg">{message}</span></div>'
+            f'<div class="track"><div class="fill" style="width:{pct:.0f}%;background:{color}"></div></div>'
+            '<div class="ends"><span>No match</span><span>Same as your own voice</span></div>'
+        )
+    else:
+        parts.append('<div class="head"><span class="msg">Match percentage is unavailable for this recording.</span></div>')
+
+    stats = [("Speaker similarity", f"{s.similarity:.3f}"), ("Word errors", f"{s.wer:.1%}")]
+    if s.naturalness is not None:
+        stats.append(("Naturalness", f"{s.naturalness:.2f} / 5"))
+    stats.append(("Clips tested", str(r.n_candidates)))
+    parts.append(
+        '<dl class="stats">'
+        + "".join(f"<div><dt>{k}</dt><dd>{v}</dd></div>" for k, v in stats)
+        + "</dl>"
+    )
+    parts += [f'<div class="note">{html.escape(w)}</div>' for w in r.warnings]
+    parts.append("</div>")
+    return "".join(parts)
+
+
+def _effort_info() -> str:
+    q, t = QUALITY_PRESETS["quick"], QUALITY_PRESETS["thorough"]
+    return (
+        f"Quick tests {q['max_candidates']} clips with {q['n_probes']} sentences each. "
+        f"Thorough tests {t['max_candidates']} clips with {t['n_probes']} each and takes about twice as long."
+    )
 
 
 def _choices() -> list[tuple[str, str]]:
@@ -44,8 +118,7 @@ def _table() -> list[list]:
             ref.name,
             f"{norm * 100:.0f}%" if norm is not None else "n/a",
             f"{m['wer']:.1%}" if m.get("wer") is not None else "n/a",
-            m.get("created", ""),
-            ref.id,
+            m.get("created", "").replace("T", " ")[:16],
         ])
     return rows
 
@@ -53,7 +126,16 @@ def _table() -> list[list]:
 def refresh_all():
     choices = _choices()
     first = choices[0][1] if choices else None
-    return _table(), gr.Dropdown(choices=choices, value=first), gr.Dropdown(choices=choices, value=first)
+    empty = "" if choices else '<div class="empty">No saved voices yet. Create one in the Create tab.</div>'
+    return (
+        _table(),
+        gr.Dropdown(choices=choices, value=first),
+        gr.Dropdown(choices=choices, value=first),
+        empty,
+    )
+
+
+# ---- Handlers -----------------------------------------------------------------------------
 
 
 def on_create(recording, name, quality, progress=gr.Progress()):
@@ -72,31 +154,32 @@ def on_create(recording, name, quality, progress=gr.Progress()):
         )
     except (ValueError, RuntimeError) as exc:
         raise gr.Error(str(exc)) from exc
-    return str(result.preview_path), result.summary(), result.preset.id
+    return gr.Column(visible=True), _result_html(result), str(result.preview_path), result.preset.id, ""
 
 
 def on_speak(draft_id, text, progress=gr.Progress()):
     if not draft_id:
         raise gr.Error("Create a voice first.")
     if not (text or "").strip():
-        raise gr.Error("Type something for the voice to say.")
+        raise gr.Error("Type a sentence for the voice to say.")
     progress(0.1, desc="Generating")
-    return str(generate(draft_id, text.strip(), get_engine(), STORE))
+    return gr.Audio(value=str(generate(draft_id, text.strip(), get_engine(), STORE)), visible=True)
 
 
 def on_save(draft_id):
     if not draft_id:
-        raise gr.Error("Nothing to save. Create a voice first.")
+        raise gr.Error("There is no voice to save. Create one first.")
+    name = STORE.meta(draft_id)["name"]
     STORE.mark_saved(draft_id)
-    table, gen_dd, del_dd = refresh_all()
-    return "Saved. Find it in the Presets and Generate tabs.", None, table, gen_dd, del_dd
+    table, gen_dd, del_dd, empty = refresh_all()
+    return f"Saved “{name}”. Use it in the Speak tab.", None, table, gen_dd, del_dd, empty
 
 
 def on_discard(draft_id):
     if not draft_id:
-        raise gr.Error("Nothing to discard.")
+        raise gr.Error("There is no voice to discard.")
     STORE.delete(draft_id)
-    return "Discarded.", None
+    return "Discarded.", None, gr.Column(visible=False)
 
 
 def on_delete(preset_id):
@@ -108,77 +191,119 @@ def on_delete(preset_id):
 
 def on_generate(preset_id, text, speed, progress=gr.Progress()):
     if not preset_id:
-        raise gr.Error("Pick a saved voice first (create and save one in the first tab).")
+        raise gr.Error("Pick a saved voice first. Create and save one in the Create tab.")
     if not (text or "").strip():
         raise gr.Error("Type the text to speak.")
     progress(0.1, desc="Generating")
-    return str(generate(preset_id, text.strip(), get_engine(), STORE, speed=speed))
+    path = generate(preset_id, text.strip(), get_engine(), STORE, speed=speed)
+    return gr.Audio(value=str(path), visible=True)
+
+
+# ---- Layout -------------------------------------------------------------------------------
 
 
 def build() -> gr.Blocks:
     with gr.Blocks(title="mimic") as demo:
-        gr.Markdown("# mimic\nClone your own voice. Everything runs locally.")
+        gr.HTML(HEADER, elem_classes="flush")
         draft_id = gr.State(None)
 
-        with gr.Tab("1. Create voice"):
-            gr.Markdown("Read the script below out loud (about 2-3 minutes), or upload a recording.")
-            gr.Textbox(value=_script_text(), label="Script", lines=14, interactive=False)
-            recording = gr.Audio(sources=["microphone", "upload"], type="filepath", label="Your recording")
-            with gr.Row():
-                name = gr.Textbox(label="Voice name", placeholder="e.g. My voice", scale=2)
-                quality = gr.Radio(
-                    choices=[(f"{k} ({v['max_candidates']} candidates, {v['n_probes']} test sentences)", k)
-                             for k, v in QUALITY_PRESETS.items()],
-                    value="quick",
-                    label="Search effort",
-                    scale=3,
+        with gr.Tabs():
+            with gr.Tab("Create"):
+                with gr.Row(equal_height=False):
+                    with gr.Column(scale=6):
+                        gr.HTML(_script_html(), elem_classes="flush")
+                    with gr.Column(scale=5, elem_classes="controls"):
+                        gr.HTML(
+                            '<div class="section-title">Record yourself</div>'
+                            '<div class="hint">Read the script at a relaxed pace, pausing between '
+                            "sentences. Or upload a recording of about two to three minutes.</div>"
+                        )
+                        with gr.Group():
+                            recording = gr.Audio(
+                                sources=["microphone", "upload"],
+                                type="filepath",
+                                label="Recording",
+                                elem_classes="recorder",
+                            )
+                            name = gr.Textbox(label="Voice name", placeholder="My voice")
+                            quality = gr.Radio(
+                                choices=[("Quick", "quick"), ("Thorough", "thorough")],
+                                value="quick",
+                                label="Search effort",
+                                info=_effort_info(),
+                            )
+                        create = gr.Button("Create voice", variant="primary", size="lg")
+                        gr.HTML(
+                            '<div class="hint">The first run downloads the models and can take '
+                            "several minutes.</div>"
+                        )
+
+                with gr.Column(visible=False, elem_id="results") as result_col:
+                    result_html = gr.HTML(elem_classes="flush")
+                    preview = gr.Audio(label="Preview", interactive=False)
+                    with gr.Row():
+                        test_text = gr.Textbox(
+                            label="Try a sentence",
+                            placeholder="Type something to hear it in this voice",
+                            scale=4,
+                        )
+                        speak = gr.Button("Speak", scale=1)
+                    test_audio = gr.Audio(label="Your sentence", interactive=False, visible=False)
+                    with gr.Row():
+                        save_btn = gr.Button("Save voice", variant="primary")
+                        discard_btn = gr.Button("Discard", variant="stop")
+                save_status = gr.Markdown()
+
+            with gr.Tab("Voices"):
+                empty_note = gr.HTML()
+                table = gr.Dataframe(
+                    headers=["Voice", "Match", "Word errors", "Created"],
+                    value=_table(),
+                    interactive=False,
                 )
-            create = gr.Button("Create voice", variant="primary")
+                with gr.Row():
+                    del_dd = gr.Dropdown(label="Voice", choices=_choices(), scale=3)
+                    delete_btn = gr.Button("Delete voice", variant="stop", scale=1)
+                    refresh_btn = gr.Button("Refresh", scale=1)
 
-            gr.Markdown("---\n### Preview")
-            summary = gr.Markdown("The result will appear here. The first run downloads models and takes a while.")
-            preview = gr.Audio(label="Preview", interactive=False)
-            with gr.Row():
-                test_text = gr.Textbox(label="Try your own sentence", placeholder="Type something to hear it in this voice", scale=4)
-                speak = gr.Button("Speak", scale=1)
-            test_audio = gr.Audio(label="Your sentence", interactive=False)
-            with gr.Row():
-                save_btn = gr.Button("Save as preset", variant="primary")
-                discard_btn = gr.Button("Discard")
-            save_status = gr.Markdown()
+            with gr.Tab("Speak"):
+                with gr.Row(equal_height=False):
+                    with gr.Column(scale=3):
+                        gen_text = gr.Textbox(
+                            label="Text",
+                            lines=10,
+                            placeholder="Type or paste what the voice should say",
+                        )
+                    with gr.Column(scale=2):
+                        gen_dd = gr.Dropdown(
+                            label="Voice",
+                            choices=_choices(),
+                            info="Voices appear here after you save them in the Create tab.",
+                        )
+                        speed = gr.Slider(0.7, 1.3, value=1.0, step=0.05, label="Speed")
+                        go = gr.Button("Generate speech", variant="primary", size="lg")
+                out = gr.Audio(label="Result", interactive=False, visible=False)
 
-        with gr.Tab("2. Presets"):
-            table = gr.Dataframe(
-                headers=["Name", "Match", "WER", "Created", "ID"],
-                value=_table(),
-                interactive=False,
-            )
-            with gr.Row():
-                del_dd = gr.Dropdown(label="Voice", choices=_choices())
-                delete_btn = gr.Button("Delete")
-                refresh_btn = gr.Button("Refresh")
-
-        with gr.Tab("3. Generate"):
-            gen_dd = gr.Dropdown(label="Voice", choices=_choices())
-            gen_text = gr.Textbox(label="Text to speak", lines=6)
-            speed = gr.Slider(0.7, 1.3, value=1.0, step=0.05, label="Speed")
-            go = gr.Button("Generate", variant="primary")
-            out = gr.Audio(label="Result", interactive=False)
-
-        create.click(on_create, [recording, name, quality], [preview, summary, draft_id])
+        create.click(
+            on_create,
+            [recording, name, quality],
+            [result_col, result_html, preview, draft_id, save_status],
+        ).then(lambda: gr.Audio(value=None, visible=False), None, [test_audio])
         speak.click(on_speak, [draft_id, test_text], [test_audio])
-        save_btn.click(on_save, [draft_id], [save_status, draft_id, table, gen_dd, del_dd])
-        discard_btn.click(on_discard, [draft_id], [save_status, draft_id])
-        delete_btn.click(on_delete, [del_dd], [table, gen_dd, del_dd])
-        refresh_btn.click(refresh_all, None, [table, gen_dd, del_dd])
+        save_btn.click(
+            on_save, [draft_id], [save_status, draft_id, table, gen_dd, del_dd, empty_note]
+        )
+        discard_btn.click(on_discard, [draft_id], [save_status, draft_id, result_col])
+        delete_btn.click(on_delete, [del_dd], [table, gen_dd, del_dd, empty_note])
+        refresh_btn.click(refresh_all, None, [table, gen_dd, del_dd, empty_note])
         go.click(on_generate, [gen_dd, gen_text, speed], [out])
-        demo.load(refresh_all, None, [table, gen_dd, del_dd])
+        demo.load(refresh_all, None, [table, gen_dd, del_dd, empty_note])
 
     return demo
 
 
 def main() -> None:
-    build().launch()
+    build().launch(theme=THEME, css=CSS)
 
 
 if __name__ == "__main__":
