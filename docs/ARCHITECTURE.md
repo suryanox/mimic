@@ -92,17 +92,3 @@ flowchart TD
 
 ### ui/
 - `app.py`: Gradio app with tabs: Record (script reader + mic), Preview (play clone + scores), Presets (list/save/delete), Generate (preset + text -> audio). Calls the Python modules directly; no separate server.
-
-## Held-out discipline
-
-Reserve part of the recording that is never used as a prompt. All similarity scores are computed against it. Also penalize outputs that nearly duplicate a prompt clip.
-
-## Optional tier: LoRA
-
-Train a small adapter on the full recording. Keep it only if held-out similarity beats the best prompt from `selection/`.
-
-## Open questions
-
-- OmniVoice weights license (tokenizer has its own license). Check before shipping.
-- LoRA training speed and tooling on Apple Silicon (unverified).
-- Final recording script: needs full English phoneme coverage plus style variety. See `scripts/`.
