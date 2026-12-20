@@ -14,3 +14,20 @@ English only for now. Record a short script, preview the clone, save it as a pre
 6. **Optional**: per-user LoRA, kept only if it beats the best prompt on held-out audio.
 
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the full plan and [docs/RESEARCH.md](docs/RESEARCH.md) for the reasoning.
+
+## Status
+
+Built but not yet run on real audio: audio I/O, quality checks, segmentation, the evaluation harness (similarity, WER, UTMOS, calibration), and the `mimic eval` / `mimic segment` commands.
+Still stubs: engines, prompt search, presets, UI wiring.
+
+## Quick start
+
+```
+python -m venv .venv && source .venv/bin/activate
+pip install -e ".[eval,dev]"
+pytest
+mimic segment my_recording.wav --out data/clips   # quality check, split, transcribe
+mimic eval generated.wav --text "what it should say" --real a.wav b.wav c.wav
+```
+
+The recording script is in `scripts/recording_script.txt`.

@@ -19,7 +19,7 @@ qwen3 = ["qwen-tts"]
 mlx = ["mlx-audio"]  # Apple Silicon
 
 # Evaluation: speaker similarity, intelligibility, naturalness
-eval = ["torch", "torchaudio", "speechbrain", "openai-whisper", "jiwer", "parselmouth"]
+eval = ["torch", "torchaudio", "transformers", "jiwer", "praat-parselmouth"]
 
 dev = ["pytest", "ruff"]
 
