@@ -15,11 +15,6 @@ English only for now. Record a short script, preview the clone, save it as a pre
 
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the full plan and [docs/RESEARCH.md](docs/RESEARCH.md) for the reasoning.
 
-## Status
-
-Working end to end (untested on real audio): record or upload, quality check, segment and transcribe, prompt search on OmniVoice, preview with scores, save presets, generate speech. Gradio UI wired.
-Still stubs: Qwen3-TTS engine, voice-profile features, LoRA tier.
-
 ## Quick start
 
 ```

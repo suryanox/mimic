@@ -56,9 +56,6 @@ def refresh_all():
     return _table(), gr.Dropdown(choices=choices, value=first), gr.Dropdown(choices=choices, value=first)
 
 
-# ---- Create tab -------------------------------------------------------------------------
-
-
 def on_create(recording, name, quality, progress=gr.Progress()):
     if not recording:
         raise gr.Error("Record or upload your audio first.")
@@ -102,9 +99,6 @@ def on_discard(draft_id):
     return "Discarded.", None
 
 
-# ---- Presets / Generate tabs --------------------------------------------------------------
-
-
 def on_delete(preset_id):
     if not preset_id:
         raise gr.Error("Pick a voice to delete.")
@@ -119,9 +113,6 @@ def on_generate(preset_id, text, speed, progress=gr.Progress()):
         raise gr.Error("Type the text to speak.")
     progress(0.1, desc="Generating")
     return str(generate(preset_id, text.strip(), get_engine(), STORE, speed=speed))
-
-
-# ---- Layout -------------------------------------------------------------------------------
 
 
 def build() -> gr.Blocks:
