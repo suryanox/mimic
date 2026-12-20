@@ -1,0 +1,14 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.DS_Store
+
+# User data: recordings, presets, generated audio, model weights
+data/*
+!data/.gitkeep
+*.pt
+*.safetensors
+*.wav
+!tests/fixtures/*.wav
