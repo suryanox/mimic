@@ -14,31 +14,3 @@ English only for now. Record a short script, preview the clone, save it as a pre
 6. **Optional**: per-user LoRA, kept only if it beats the best prompt on held-out audio.
 
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the full plan and [docs/RESEARCH.md](docs/RESEARCH.md) for the reasoning.
-
-## Layout
-
-```
-src/mimic/
-  audio/       load/save, resample, segmentation, quality checks, feature extraction
-  engines/     TTS engine interface + OmniVoice / Qwen3-TTS adapters
-  eval/        speaker similarity, WER, naturalness, ceiling/floor calibration
-  selection/   prompt search (candidates -> probe synthesis -> score -> pick)
-  presets/     preset storage (prompts, profile, metadata)
-  ui/          Gradio UI: record, preview, presets, generate
-scripts/       recording scripts (text the user reads)
-tests/
-data/          local recordings, presets, outputs (gitignored)
-```
-
-## Build order
-
-1. Evaluation harness (`eval/`)
-2. Engine adapters (`engines/`)
-3. Prompt search (`selection/`)
-4. Presets (`presets/`)
-5. Gradio UI (`ui/`)
-6. Optional LoRA tier
-
-## Status
-
-Scaffold only. Nothing implemented yet.
