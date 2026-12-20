@@ -46,9 +46,18 @@ def cosine(a: np.ndarray, b: np.ndarray) -> float:
     return float(np.dot(a, b) / (np.linalg.norm(a) * np.linalg.norm(b)))
 
 
-def similarity(generated: Audio, references: list[Audio]) -> float:
-    """Mean cosine similarity of `generated` to held-out real references."""
-    if not references:
+def embed_many(audios: list[Audio]) -> list[np.ndarray]:
+    return [embed(a) for a in audios]
+
+
+def similarity_to_embeddings(generated: Audio, ref_embeddings: list[np.ndarray]) -> float:
+    """Mean cosine similarity to precomputed reference embeddings (avoids re-embedding refs)."""
+    if not ref_embeddings:
         raise ValueError("need at least one reference clip")
     g = embed(generated)
-    return float(np.mean([cosine(g, embed(r)) for r in references]))
+    return float(np.mean([cosine(g, r) for r in ref_embeddings]))
+
+
+def similarity(generated: Audio, references: list[Audio]) -> float:
+    """Mean cosine similarity of `generated` to held-out real references."""
+    return similarity_to_embeddings(generated, embed_many(references))

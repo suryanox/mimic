@@ -27,8 +27,11 @@ class Engine(Protocol):
         """Encode a reference clip + its transcript into a reusable prompt."""
         ...
 
-    def synthesize(self, prompt: Prompt, text: str, speed: float = 1.0) -> Audio:
-        """Generate speech for `text` in the prompt's voice."""
+    def synthesize(
+        self, prompt: Prompt, text: str, speed: float = 1.0, fast: bool = False
+    ) -> Audio:
+        """Generate speech for `text` in the prompt's voice. `fast` trades quality for speed
+        (used while searching for the best prompt)."""
         ...
 
     def save_prompt(self, prompt: Prompt, path: Path) -> None: ...

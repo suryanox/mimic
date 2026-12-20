@@ -17,17 +17,17 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the full plan and [docs/RES
 
 ## Status
 
-Built but not yet run on real audio: audio I/O, quality checks, segmentation, the evaluation harness (similarity, WER, UTMOS, calibration), and the `mimic eval` / `mimic segment` commands.
-Still stubs: engines, prompt search, presets, UI wiring.
+Working end to end (untested on real audio): record or upload, quality check, segment and transcribe, prompt search on OmniVoice, preview with scores, save presets, generate speech. Gradio UI wired.
+Still stubs: Qwen3-TTS engine, voice-profile features, LoRA tier.
 
 ## Quick start
 
 ```
-python -m venv .venv && source .venv/bin/activate
-pip install -e ".[eval,dev]"
-pytest
-mimic segment my_recording.wav --out data/clips   # quality check, split, transcribe
-mimic eval generated.wav --text "what it should say" --real a.wav b.wav c.wav
+make run        # first time: creates .venv, installs everything, then launches the UI
+make test       # run the tests
+make distclean  # full reset (removes .venv)
 ```
 
-The recording script is in `scripts/recording_script.txt`.
+Needs Python 3.11+ (`brew install python@3.12`). The UI opens at http://127.0.0.1:7860.
+
+The recording script is in `scripts/recording_script.txt`. Command-line tools: `mimic segment`, `mimic eval`.

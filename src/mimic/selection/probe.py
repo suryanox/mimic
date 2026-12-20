@@ -8,7 +8,7 @@ PROBE_SENTENCES: list[str] = [
     "Good morning.",
     "I'll be there in about twenty minutes.",
     "Could you tell me where the nearest train station is?",
-    "The meeting has been moved to Thursday at 3:45 in the afternoon.",
+    "The meeting has been moved to Thursday at a quarter to four in the afternoon.",
     "She sells seashells by the seashore, and the shells she sells are surely seashells.",
     "Wait, that can't be right. Let me check again.",
     "Our team shipped three new features, fixed forty-two bugs, and cut load times in half.",

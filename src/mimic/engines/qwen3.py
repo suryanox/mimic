@@ -18,7 +18,9 @@ class Qwen3Engine:
     def prepare_prompt(self, ref_audio: Audio, ref_text: str) -> Prompt:
         raise NotImplementedError
 
-    def synthesize(self, prompt: Prompt, text: str, speed: float = 1.0) -> Audio:
+    def synthesize(
+        self, prompt: Prompt, text: str, speed: float = 1.0, fast: bool = False
+    ) -> Audio:
         raise NotImplementedError
 
     def save_prompt(self, prompt: Prompt, path: Path) -> None:

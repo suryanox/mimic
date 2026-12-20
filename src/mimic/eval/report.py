@@ -14,13 +14,16 @@ def evaluate(
     expected_text: str,
     held_out: list[Clip],
     calibration: Calibration | None = None,
+    with_naturalness: bool = True,
 ) -> Scores:
-    """Similarity vs held-out real audio, WER, and naturalness.
+    """Similarity vs held-out real audio, WER, and (optionally) naturalness.
 
     copy_penalty is left at 0.0 for now (copy detection is not implemented yet).
     """
     sim = similarity(generated, [c.audio for c in held_out])
-    scores = Scores(similarity=sim, wer=wer(generated, expected_text), naturalness=utmos(generated))
+    scores = Scores(similarity=sim, wer=wer(generated, expected_text))
+    if with_naturalness:
+        scores.naturalness = utmos(generated)
     if calibration is not None:
         scores.extra["similarity_normalized"] = calibration.normalize(sim)
     return scores
