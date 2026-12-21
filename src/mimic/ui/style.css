@@ -66,9 +66,13 @@ button[role="tab"][aria-selected="true"] { color: var(--ink) !important; }
 .flush { padding: 0 !important; border: 0 !important; background: transparent !important; box-shadow: none !important; }
 .flush .html-container { padding: 0 !important; }
 
-/* Table: use the interface font, not monospace */
-.table-wrap, .table-wrap * { font-family: var(--font) !important; }
-.table-wrap th { font-weight: 600 !important; }
+/* Voices list: a plain table, no sorting or filtering */
+table.voices, table.voices * { font-family: var(--font) !important; }
+table.voices th, table.voices td { border-left: 0 !important; border-right: 0 !important; border-top: 0 !important; }
+table.voices { width: 100%; border-collapse: collapse; background: #fff; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+table.voices th { text-align: left; font-weight: 600; font-size: 0.9rem; color: var(--muted); padding: 0.75rem 1rem; border-bottom: 1px solid var(--line); }
+table.voices td { padding: 0.85rem 1rem; border-bottom: 1px solid #E3E7EC; font-variant-numeric: tabular-nums; }
+table.voices tr:last-child td { border-bottom: 0; }
 
 @media (max-width: 768px) {
   .script-panel { max-height: 420px; padding: 1.1rem; }

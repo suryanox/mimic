@@ -16,11 +16,11 @@ flowchart LR
     PIPE --> AUDIO["audio/<br/>quality checks, segmentation"]
     PIPE --> SEL["selection/<br/>candidates, prompt search"]
     PIPE --> EVAL["eval/<br/>similarity, WER, naturalness, calibration"]
-    PIPE --> PRE["presets/<br/>store"]
+    PIPE --> PRE["presets/<br/>SQLite store"]
     PIPE --> ENG
     SEL --> ENG
     SEL --> EVAL
-    PRE --> DATA[("data/presets")]
+    PRE --> DATA[("data/mimic.db<br/>data/presets/ files")]
 ```
 
 ## Pipeline
@@ -56,7 +56,7 @@ flowchart TD
 3. **Search.** Held-out clips are never used as prompts. The remaining clips are candidate voice prompts. Each candidate is encoded by the TTS model and used to speak a few fixed test sentences.
 4. **Score.** Each output is scored against the held-out real clips: speaker similarity (WavLM speaker-verification embedding) and word error rate (Whisper). The best prompts are kept.
 5. **Calibrate.** Raw similarity means little on its own, so we measure how similar the user's own clips are to each other (the ceiling) and report the clone as a percentage of that.
-6. **Preview and save.** The user hears the clone, tries their own sentences, and saves or discards it. A saved voice is a folder of prompts and scores, reused for any text.
+6. **Preview and save.** The user hears the clone, tries their own sentences, and saves or discards it. A saved voice is a set of rows in SQLite (scores, ranked prompts, clip transcripts) plus a folder of audio and encoded prompts, reused for any text.
 
 The TTS model (OmniVoice) is used as is, behind a small `Engine` interface, so other models can be swapped in and compared with the same scoring.
 

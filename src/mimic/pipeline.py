@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -113,10 +112,15 @@ def build_voice(
     preset = store.create(name, engine=engine.name, quality=quality)
     for i, c in enumerate(clips):
         tag = "heldout" if c.held_out else "prompt"
-        save(c.audio, preset.path / "clips" / f"{i:02d}_{tag}.wav")
-        (preset.path / "clips" / f"{i:02d}.txt").write_text(c.text)
+        rel = f"clips/{i:02d}_{tag}.wav"
+        save(c.audio, preset.path / rel)
+        store.add_clip(preset.id, i, rel, c.text, c.held_out, c.start, c.end)
     for i, r in enumerate(ranked):
-        engine.save_prompt(r.prompt, preset.path / "prompt" / f"{engine.name}_{i}.pt")
+        rel = f"prompt/{engine.name}_{i}.pt"
+        engine.save_prompt(r.prompt, preset.path / rel)
+        store.add_prompt(
+            preset.id, i, rel, r.prompt.ref_text, r.scores.similarity, r.scores.wer, r.total
+        )
 
     preview = engine.synthesize(best.prompt, PREVIEW_TEXT)
     preview_path = preset.path / "preview.wav"
@@ -129,27 +133,14 @@ def build_voice(
         warnings.append(f"Naturalness score unavailable ({type(exc).__name__}).")
         scores = evaluate(preview, PREVIEW_TEXT, held_out, calibration, with_naturalness=False)
 
-    (preset.path / "scores.json").write_text(
-        json.dumps(
-            {
-                "preview": {"similarity": scores.similarity, "wer": scores.wer,
-                            "naturalness": scores.naturalness, **scores.extra},
-                "ceiling": calibration.ceiling if calibration else None,
-                "floor": calibration.floor if calibration else None,
-                "ranking": [
-                    {"rank": i, "similarity": r.scores.similarity, "wer": r.scores.wer,
-                     "total": r.total, "ref_text": r.prompt.ref_text}
-                    for i, r in enumerate(ranked)
-                ],
-            },
-            indent=2,
-        )
-    )
     store.update_meta(
         preset.id,
         similarity=scores.similarity,
         similarity_normalized=scores.extra.get("similarity_normalized"),
         wer=scores.wer,
+        naturalness=scores.naturalness,
+        sim_ceiling=calibration.ceiling if calibration else None,
+        sim_floor=calibration.floor if calibration else None,
         warnings=warnings,
     )
     say(1.0, "Done")
@@ -165,8 +156,7 @@ def generate(
 ) -> Path:
     """Synthesize `text` with a preset's best prompt; returns the saved wav path."""
     store = store or PresetStore()
-    ref = store.get(preset_id)
-    prompt = engine.load_prompt(ref.path / "prompt" / f"{engine.name}_0.pt")
+    prompt = engine.load_prompt(store.prompt_path(preset_id, 0))
     audio = engine.synthesize(prompt, text, speed=speed)
     out = paths.OUTPUTS / f"{time.strftime('%Y%m%d-%H%M%S')}_{preset_id}.wav"
     save(audio, out)

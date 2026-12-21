@@ -109,29 +109,33 @@ def _choices() -> list[tuple[str, str]]:
     return [(ref.name, ref.id) for ref in STORE.list()]
 
 
-def _table() -> list[list]:
+def _voices_html() -> str:
+    refs = STORE.list()
+    if not refs:
+        return '<div class="empty">No saved voices yet. Create one in the Create tab.</div>'
     rows = []
-    for ref in STORE.list():
+    for ref in refs:
         m = STORE.meta(ref.id)
         norm = m.get("similarity_normalized")
-        rows.append([
-            ref.name,
-            f"{norm * 100:.0f}%" if norm is not None else "n/a",
-            f"{m['wer']:.1%}" if m.get("wer") is not None else "n/a",
-            m.get("created", "").replace("T", " ")[:16],
-        ])
-    return rows
+        match = f"{norm * 100:.0f}%" if norm is not None else "n/a"
+        wer = f"{m['wer']:.1%}" if m.get("wer") is not None else "n/a"
+        created = m.get("created", "").replace("T", " ")[:16]
+        rows.append(
+            f"<tr><td>{html.escape(ref.name)}</td><td>{match}</td><td>{wer}</td><td>{created}</td></tr>"
+        )
+    return (
+        '<table class="voices"><thead><tr><th>Voice</th><th>Match</th><th>Word errors</th>'
+        "<th>Created</th></tr></thead><tbody>" + "".join(rows) + "</tbody></table>"
+    )
 
 
 def refresh_all():
     choices = _choices()
     first = choices[0][1] if choices else None
-    empty = "" if choices else '<div class="empty">No saved voices yet. Create one in the Create tab.</div>'
     return (
-        _table(),
+        _voices_html(),
         gr.Dropdown(choices=choices, value=first),
         gr.Dropdown(choices=choices, value=first),
-        empty,
     )
 
 
@@ -171,8 +175,8 @@ def on_save(draft_id):
         raise gr.Error("There is no voice to save. Create one first.")
     name = STORE.meta(draft_id)["name"]
     STORE.mark_saved(draft_id)
-    table, gen_dd, del_dd, empty = refresh_all()
-    return f"Saved “{name}”. Use it in the Speak tab.", None, table, gen_dd, del_dd, empty
+    voices, gen_dd, del_dd = refresh_all()
+    return f"Saved “{name}”. Use it in the Speak tab.", None, voices, gen_dd, del_dd
 
 
 def on_discard(draft_id):
@@ -255,12 +259,7 @@ def build() -> gr.Blocks:
                 save_status = gr.Markdown()
 
             with gr.Tab("Voices"):
-                empty_note = gr.HTML()
-                table = gr.Dataframe(
-                    headers=["Voice", "Match", "Word errors", "Created"],
-                    value=_table(),
-                    interactive=False,
-                )
+                voices = gr.HTML(_voices_html(), elem_classes="flush")
                 with gr.Row():
                     del_dd = gr.Dropdown(label="Voice", choices=_choices(), scale=3)
                     delete_btn = gr.Button("Delete voice", variant="stop", scale=1)
@@ -291,13 +290,13 @@ def build() -> gr.Blocks:
         ).then(lambda: gr.Audio(value=None, visible=False), None, [test_audio])
         speak.click(on_speak, [draft_id, test_text], [test_audio])
         save_btn.click(
-            on_save, [draft_id], [save_status, draft_id, table, gen_dd, del_dd, empty_note]
+            on_save, [draft_id], [save_status, draft_id, voices, gen_dd, del_dd]
         )
         discard_btn.click(on_discard, [draft_id], [save_status, draft_id, result_col])
-        delete_btn.click(on_delete, [del_dd], [table, gen_dd, del_dd, empty_note])
-        refresh_btn.click(refresh_all, None, [table, gen_dd, del_dd, empty_note])
+        delete_btn.click(on_delete, [del_dd], [voices, gen_dd, del_dd])
+        refresh_btn.click(refresh_all, None, [voices, gen_dd, del_dd])
         go.click(on_generate, [gen_dd, gen_text, speed], [out])
-        demo.load(refresh_all, None, [table, gen_dd, del_dd, empty_note])
+        demo.load(refresh_all, None, [voices, gen_dd, del_dd])
 
     return demo
 
