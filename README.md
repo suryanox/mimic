@@ -6,11 +6,9 @@ You record yourself once, Mimic tests which parts of that recording work best wi
 
 ## What it looks like
 
-These are previews of the two main screens.
+Here is a short walkthrough of the real UI. It only switches tabs and types demo text; it does not record or generate audio.
 
-![Create screen](assets/create-screen.svg)
-
-![Speak screen](assets/speak-screen.svg)
+![Mimic UI walkthrough](assets/mimic-ui.gif)
 
 ## Start it
 
