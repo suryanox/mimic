@@ -7,27 +7,20 @@ total = mean_similarity - wer_weight * mean_wer
 
 from __future__ import annotations
 
-from dataclasses import dataclass
-from typing import Callable
+from collections.abc import Callable
 
 import numpy as np
 
 from mimic.audio.io import concat
-from mimic.engines.base import Engine, Prompt
+from mimic.engines.base import Engine
 from mimic.eval.intelligibility import wer
 from mimic.eval.similarity import embed_many, similarity_to_embeddings
 from mimic.selection.probe import PROBE_SENTENCES
+from mimic.selection.ranked_prompt import RankedPrompt
+from mimic.selection.similarity_wer_scorer import SimilarityWerScorer
 from mimic.types import Clip, Scores
 
 StepCallback = Callable[[int, int, str], None]  # (done, total, message)
-
-
-@dataclass
-class Ranked:
-    prompt: Prompt
-    clips: list[Clip]
-    scores: Scores
-    total: float
 
 
 def pick_probes(n: int) -> list[str]:
@@ -45,13 +38,15 @@ def search(
     top_k: int = 3,
     n_probes: int = 4,
     wer_weight: float = 0.5,
+    scorer: Callable[[float, float], float] | None = None,
     on_step: StepCallback | None = None,
-) -> list[Ranked]:
+) -> list[RankedPrompt]:
     """Rank candidates (best first). Candidates that fail are skipped."""
     ref_embs = embed_many([c.audio for c in held_out])
     probes = pick_probes(n_probes)
-    ranked: list[Ranked] = []
+    ranked: list[RankedPrompt] = []
     errors: list[str] = []
+    scorer = scorer or SimilarityWerScorer(wer_weight).score
 
     for i, clips in enumerate(candidates):
         if on_step:
@@ -66,13 +61,13 @@ def search(
                 generated = engine.synthesize(prompt, sentence, fast=True)
                 sims.append(similarity_to_embeddings(generated, ref_embs))
                 wers.append(wer(generated, sentence))
-        except Exception as exc:  # one bad candidate should not sink the run
+        except Exception as exc:  # noqa: BLE001 - one bad candidate should not sink the run
             errors.append(f"candidate {i + 1}: {exc}")
             continue
 
         scores = Scores(similarity=float(np.mean(sims)), wer=float(np.mean(wers)))
         scores.extra["probes"] = float(len(probes))
-        ranked.append(Ranked(prompt, clips, scores, scores.similarity - wer_weight * scores.wer))
+        ranked.append(RankedPrompt(prompt, clips, scores, scorer(scores.similarity, scores.wer)))
 
     if on_step:
         on_step(len(candidates), len(candidates), "Ranking candidates")

@@ -13,9 +13,10 @@ from pathlib import Path
 import gradio as gr
 
 from mimic import paths
-from mimic.pipeline import QUALITY_PRESETS, BuildResult, build_voice, generate
+from mimic.pipeline import BuildResult, build_voice, generate
 from mimic.presets.store import PresetStore
 from mimic.ui.theme import ACCENT, THEME
+from mimic.voice_build.search_policy import SearchPolicy
 
 STORE = PresetStore()
 CSS = (Path(__file__).parent / "style.css").read_text()
@@ -107,10 +108,11 @@ def _result_html(r: BuildResult) -> str:
 
 
 def _effort_info() -> str:
-    q, t = QUALITY_PRESETS["quick"], QUALITY_PRESETS["thorough"]
+    q = SearchPolicy.for_quality("quick")
+    t = SearchPolicy.for_quality("thorough")
     return (
-        f"Quick tests {q['max_candidates']} clips with {q['n_probes']} sentences each. "
-        f"Thorough tests {t['max_candidates']} clips with {t['n_probes']} each and takes about twice as long."
+        f"Quick tests {q.max_candidates} clips with {q.n_probes} sentences each. "
+        f"Thorough tests {t.max_candidates} clips with {t.n_probes} each and takes about twice as long."
     )
 
 
