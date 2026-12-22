@@ -1,4 +1,4 @@
-"""Gradio theme for mimic: fog background, white surfaces, one ultramarine accent."""
+"""Gradio theme for mimic: soft paper surfaces with a warm coral accent."""
 
 import gradio as gr
 
@@ -6,12 +6,12 @@ INK = "#1C2230"
 MUTED = "#5B6475"
 LINE = "#D5DAE1"
 FOG = "#EDEFF2"
-ACCENT = "#2F4BFF"
+ACCENT = "#EB5B3F"
 
-_ULTRAMARINE = gr.themes.Color(
-    c50="#EEF1FF", c100="#E0E5FF", c200="#C7D0FF", c300="#A3B1FF", c400="#7A89FF",
-    c500="#5566FF", c600=ACCENT, c700="#2638D6", c800="#212FAA", c900="#1F2A85",
-    c950="#141B57", name="ultramarine",
+_CORAL = gr.themes.Color(
+    c50="#FFF1ED", c100="#FFE4DC", c200="#FFC9BB", c300="#FFAA97", c400="#FF8A73",
+    c500="#F5725B", c600=ACCENT, c700="#C9462E", c800="#A93C2A", c900="#853122",
+    c950="#5A2118", name="coral",
 )
 
 _COLORS = {
@@ -28,7 +28,7 @@ _COLORS = {
     "body_text_color": INK,
     "body_text_color_subdued": MUTED,
     "button_primary_background_fill": ACCENT,
-    "button_primary_background_fill_hover": "#2638D6",
+    "button_primary_background_fill_hover": "#C9462E",
     "button_primary_text_color": "#FFFFFF",
     "button_secondary_background_fill": "#FFFFFF",
     "button_secondary_background_fill_hover": "#F4F6F9",
@@ -38,7 +38,7 @@ _COLORS = {
 
 # The same colors are applied in dark mode so the page does not flip unexpectedly.
 THEME = gr.themes.Base(
-    primary_hue=_ULTRAMARINE,
+    primary_hue=_CORAL,
     neutral_hue=gr.themes.colors.slate,
     font=[gr.themes.GoogleFont("Instrument Sans"), "ui-sans-serif", "system-ui", "sans-serif"],
     radius_size=gr.themes.sizes.radius_sm,

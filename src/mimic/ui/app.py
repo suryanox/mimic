@@ -35,8 +35,12 @@ def get_engine():
 # ---- Content helpers ----------------------------------------------------------------------
 
 HEADER = (
-    '<div class="mimic-header"><h1>mimic</h1>'
-    "<p>Clone your own voice. Generation runs on this computer.</p></div>"
+    '<div class="mimic-header">'
+    '<div class="brand-row"><div class="brand-mark">m</div><span class="eyebrow">PRIVATE VOICE STUDIO</span>'
+    '<span class="local-pill"><span></span> Runs locally</span></div>'
+    '<div class="hero-copy"><h1>Make your voice heard.</h1>'
+    '<p>Create a voice you can use again and again. Your recordings stay on this computer.</p></div>'
+    '</div>'
 )
 
 
@@ -56,7 +60,12 @@ def _script_html() -> str:
         for p in body.split("\n\n")
         if p.strip()
     )
-    return f'<div class="script-panel">{intro}{lines}</div>'
+    return (
+        '<div class="script-shell"><div class="script-heading">'
+        '<div><span class="eyebrow">STEP 01 · RECORD</span><h2>Read this aloud</h2></div>'
+        '<span class="duration">about 2–3 min</span></div>'
+        f'<div class="script-panel">{intro}{lines}</div></div>'
+    )
 
 
 def _verdict(norm: float) -> tuple[str, str]:
@@ -218,9 +227,10 @@ def build() -> gr.Blocks:
                         gr.HTML(_script_html(), elem_classes="flush")
                     with gr.Column(scale=5, elem_classes="controls"):
                         gr.HTML(
-                            '<div class="section-title">Record yourself</div>'
+                            '<div class="step-heading"><span class="step-number">02</span>'
+                            '<div><div class="section-title">Shape your voice</div>'
                             '<div class="hint">Read the script at a relaxed pace, pausing between '
-                            "sentences. Or upload a recording of about two to three minutes.</div>"
+                            "sentences. Or upload a recording of about two to three minutes.</div></div></div>"
                         )
                         with gr.Group():
                             recording = gr.Audio(
@@ -236,7 +246,7 @@ def build() -> gr.Blocks:
                                 label="Search effort",
                                 info=_effort_info(),
                             )
-                        create = gr.Button("Create voice", variant="primary", size="lg")
+                        create = gr.Button("Create voice  →", variant="primary", size="lg")
                         gr.HTML(
                             '<div class="hint">The first run downloads the models and can take '
                             "several minutes.</div>"
@@ -259,6 +269,8 @@ def build() -> gr.Blocks:
                 save_status = gr.Markdown()
 
             with gr.Tab("Voices"):
+                gr.HTML('<div class="page-intro"><span class="eyebrow">YOUR LIBRARY</span>'
+                        '<h2>Saved voices</h2><p>Keep the voices you like close at hand.</p></div>')
                 voices = gr.HTML(_voices_html(), elem_classes="flush")
                 with gr.Row():
                     del_dd = gr.Dropdown(label="Voice", choices=_choices(), scale=3)
@@ -266,6 +278,8 @@ def build() -> gr.Blocks:
                     refresh_btn = gr.Button("Refresh", scale=1)
 
             with gr.Tab("Speak"):
+                gr.HTML('<div class="page-intro"><span class="eyebrow">STEP 03 · CREATE</span>'
+                        '<h2>Give your voice something to say</h2><p>Choose a saved voice, write a line, and generate a clean take.</p></div>')
                 with gr.Row(equal_height=False):
                     with gr.Column(scale=3):
                         gen_text = gr.Textbox(
