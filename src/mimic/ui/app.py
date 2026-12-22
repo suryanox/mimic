@@ -33,16 +33,6 @@ def get_engine():
     return _engine
 
 
-# ---- Content helpers ----------------------------------------------------------------------
-
-HEADER = (
-    '<div class="mimic-header">'
-    '<div class="brand-row"><div class="brand-mark">m</div><span class="eyebrow">PRIVATE VOICE STUDIO</span>'
-    '<span class="local-pill"><span></span> Runs locally</span></div>'
-    '<div class="hero-copy"><h1>Make your voice heard.</h1>'
-    '<p>Create a voice you can use again and again. Your recordings stay on this computer.</p></div>'
-    '</div>'
-)
 
 
 def _script_text() -> str:
@@ -214,12 +204,9 @@ def on_generate(preset_id, text, speed, progress=gr.Progress()):
     return gr.Audio(value=str(path), visible=True)
 
 
-# ---- Layout -------------------------------------------------------------------------------
-
 
 def build() -> gr.Blocks:
     with gr.Blocks(title="mimic") as demo:
-        gr.HTML(HEADER, elem_classes="flush")
         draft_id = gr.State(None)
 
         with gr.Tabs():
