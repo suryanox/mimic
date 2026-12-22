@@ -1,6 +1,6 @@
 """Gradio app: Create a voice, manage saved voices, speak text with them.
 
-Run:  mimic ui     (or: python -m mimic.ui.app)
+Run:  make run     (or: python -m mimic.ui.app)
 
 Gradio 6: theme and css go to launch(), not gr.Blocks().
 """

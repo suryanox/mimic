@@ -16,7 +16,7 @@ help:
 	@echo "make distclean  remove caches and the venv (full reset)"
 
 run: $(STAMP)
-	PYTORCH_ENABLE_MPS_FALLBACK=1 $(BIN)/mimic ui
+	PYTORCH_ENABLE_MPS_FALLBACK=1 $(BIN)/python -c "from mimic.ui.app import main; main()"
 
 setup: $(STAMP)
 

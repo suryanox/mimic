@@ -173,7 +173,7 @@ data/
 
 `PresetStore` owns the SQLite schema and file paths. The `presets`, `clips`, and `prompts` tables let the UI list voices and inspect scores without loading audio or model objects. Foreign keys cascade metadata deletion; the preset directory is removed separately.
 
-## UI and CLI relationship
+## UI
 
 The Gradio UI in `ui/app.py` is a thin client over the same pipeline:
 
@@ -181,11 +181,7 @@ The Gradio UI in `ui/app.py` is a thin client over the same pipeline:
 - **Voices** reads saved rows from `PresetStore` and supports refresh/delete;
 - **Speak** calls `generate()` with a saved prompt.
 
-The CLI exposes smaller diagnostic pieces:
-
-- `mimic segment` is useful for checking whether a recording produces sensible clips and transcripts;
-- `mimic eval` scores an existing generated WAV against explicitly supplied real WAV files;
-- `mimic ui` launches the same Gradio app as `make run`.
+The UI is launched with `make run` and uses the same pipeline directly.
 
 ## Testing and extension points
 

@@ -1,7 +1,7 @@
 """Stable public API for voice building and speech generation.
 
 The implementation lives in ``mimic.voice_build``. This module stays as a small
-compatibility facade for the UI, CLI, and callers that already import ``mimic.pipeline``.
+compatibility facade for the UI and callers that already import ``mimic.pipeline``.
 """
 
 from __future__ import annotations

@@ -11,7 +11,7 @@ record → check and split → hold some clips out → try voice prompts
 
 The important idea is the closed loop: Mimic does not blindly trust the first recording or the first reference clip. It tests several candidates and uses the held-out part of your own recording as the evaluation target.
 
-The detailed explanation is in [docs/HARNESS.md](docs/HARNESS.md). It covers the full run, the evaluation logic, storage, the UI, the CLI, and extension points. The shorter system diagram is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+The detailed explanation is in [docs/HARNESS.md](docs/HARNESS.md). It covers the full run, the evaluation logic, storage, the UI, and extension points. The shorter system diagram is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Quick start
 
@@ -29,15 +29,6 @@ The first run may download the speech, transcription, and evaluation models. In 
 2. Give the voice a name and choose **Quick** or **Thorough** search.
 3. Listen to the preview and try a sentence of your own.
 4. Save the voice if it sounds right. Saved voices are available from **Speak**.
-
-## Useful commands
-
-```bash
-mimic ui                             # launch the Gradio UI
-mimic segment recording.wav         # inspect quality, clips, and transcripts
-mimic segment recording.wav --out clips --no-transcribe
-mimic eval generated.wav --text "..." --real heldout-1.wav heldout-2.wav
-```
 
 ## Scope and limitations
 

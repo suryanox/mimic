@@ -23,9 +23,6 @@ eval = ["torch", "torchaudio", "transformers", "jiwer", "praat-parselmouth"]
 
 dev = ["pytest", "ruff"]
 
-[project.scripts]
-mimic = "mimic.cli:main"
-
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"
