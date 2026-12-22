@@ -1,39 +1,116 @@
-# mimic
+# Mimic
 
-Mimic is a local voice-cloning harness.
+Mimic is a local app that turns a short recording of your voice into a reusable text-to-speech voice.
 
-## In one minute
+You record yourself once, Mimic tests which parts of that recording work best with the speech model, and then you can type text and hear it in your voice. Your recordings and saved voices stay on your computer.
 
-```text
-record → check and split → hold some clips out → try voice prompts
-      → score against held-out audio → preview → save → generate speech
-```
+## What it looks like
 
-The important idea is the closed loop: Mimic does not blindly trust the first recording or the first reference clip. It tests several candidates and uses the held-out part of your own recording as the evaluation target.
+These are previews of the two main screens.
 
-The detailed explanation is in [docs/HARNESS.md](docs/HARNESS.md). It covers the full run, the evaluation logic, storage, the UI, and extension points. The shorter system diagram is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+![Create screen](assets/create-screen.svg)
 
-## Quick start
+![Speak screen](assets/speak-screen.svg)
+
+## Start it
+
+Requirements: Python 3.11+.
 
 ```bash
-make run        # create .venv, install dependencies, and launch the UI
-make test       # run the test suite
-make distclean  # remove the virtual environment and caches
+make run
 ```
 
-Requirements: Python 3.11+ (`brew install python@3.12`). The UI opens at http://127.0.0.1:7860.
+This creates the virtual environment, installs the dependencies, and opens the Gradio app at `http://127.0.0.1:7860`.
 
-The first run may download the speech, transcription, and evaluation models. In the UI:
+The first run may download the speech, transcription, and evaluation models. That can take a few minutes.
 
-1. Read the recording script at a relaxed pace, or upload a similar 2–3 minute recording.
-2. Give the voice a name and choose **Quick** or **Thorough** search.
-3. Listen to the preview and try a sentence of your own.
-4. Save the voice if it sounds right. Saved voices are available from **Speak**.
+## The simple workflow
 
-## Scope and limitations
+### 1. Record
 
-- English is the supported language today.
-- The first engine is OmniVoice; the Qwen3 adapter is a stub.
-- A match percentage is relative to the consistency of the same recording, not a universal benchmark score.
-- Naturalness is optional because its model may need a network download; if it fails, the build continues without it.
-- The planned per-user LoRA path is not implemented yet.
+Open the **Create** tab. Read the supplied script at a relaxed pace for about two to three minutes, or upload a similar recording. Give the voice a name and choose **Quick** or **Thorough**.
+
+### 2. Let Mimic find a good reference
+
+Mimic does not blindly use the first few seconds of your recording. It cuts the recording into short clips, checks them, and tries several clips as references for the speech model.
+
+### 3. Listen and decide
+
+The app creates a preview, shows a few measurements, and lets you type a sentence to try. Save the voice if it sounds good, or discard it and record again.
+
+### 4. Use the voice
+
+Open **Speak**, choose a saved voice, type what it should say, and generate a WAV file. You can change the speaking speed.
+
+## How the pipeline works
+
+```text
+your recording
+      ↓
+quality check and split into short clips
+      ↓
+transcribe each clip
+      ↓
+keep some clips for testing; use the rest as candidate references
+      ↓
+try each candidate with the speech model
+      ↓
+compare the generated audio with your held-out clips
+      ↓
+keep the best reference, make a preview, and let you save it
+      ↓
+saved voice + typed text → generated speech
+```
+
+More concretely:
+
+1. Mimic checks the recording for length, noise, silence, and clipping.
+2. It splits speech into clips of roughly three to ten seconds and transcribes each clip with Whisper.
+3. It marks about one third of the clips as **held out**. Those clips are never used to create a voice prompt.
+4. The remaining clips become candidate references. Mimic tries the candidates with a few fixed probe sentences.
+5. Each generated probe is scored against the held-out recordings using speaker similarity and word error rate.
+6. The best candidate becomes the preview voice. You can test your own sentence, save the voice, and use it later.
+
+## What the harness means
+
+The word “harness” describes the testing loop around the speech model. Mimic is not training a new speech model from scratch. It is testing how to use an existing model well for one person.
+
+The important protection is the held-out audio:
+
+- **Prompt clips** are allowed to influence the generated voice.
+- **Held-out clips** are kept separate and are used only for evaluation.
+
+That separation answers a useful question: does the generated voice sound like the speaker in general, or did it only copy the one clip it was given?
+
+The match percentage is calibrated against the consistency of the same recording. It is not a universal voice-cloning score and should not be compared with numbers from another person or another system. Word error rate measures whether the model said the intended words. Naturalness is optional and may be unavailable if its model is not installed.
+
+## Is there anything novel?
+
+Mimic does not claim a new voice-synthesis model. The practical idea is the workflow:
+
+- test several references instead of trusting one arbitrary clip;
+- score them against recordings that were not used as prompts;
+- calibrate the result against the speaker’s own recording;
+- let the user hear and reject the result before saving it.
+
+That makes the result easier to inspect than “record once, run the model, hope it sounds right.” The novelty, if any, is in this product-level evaluation loop, not in inventing a new TTS architecture.
+
+## What is stored locally
+
+Mimic stores saved voice metadata in `data/mimic.db` and audio/prompt files under `data/presets/`. The app does not require a hosted account or a remote voice service.
+
+## Current limits
+
+- English is the supported language.
+- OmniVoice is the working speech engine. The Qwen3 adapter is only a stub.
+- A quiet, clear recording gives better results than a noisy or clipped one.
+- The first run may download large models.
+- The planned per-user LoRA training path is not implemented.
+
+## Development
+
+```bash
+make test       # run the tests
+make clean      # remove Python caches
+make distclean  # remove caches and the virtual environment
+```
