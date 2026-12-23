@@ -17,23 +17,60 @@ Open `http://127.0.0.1:7860`. The first run downloads the models, so it takes a 
 
 ## How it works
 
-No model is trained. Mimic finds the clip of your voice that works best as a reference for an existing model. Read from the bottom up.
+No model is trained. Mimic finds the clip of your voice that works best as a reference for an existing model.
+
+### Build a voice
 
 ```mermaid
-flowchart BT
-    A["<b>1 · YOUR RECORDING</b><br/>2 to 3 minutes of speech<br/>Checked for length, noise, silence and clipping"]
-    B["<b>2 · CUT + TRANSCRIBE</b><br/>librosa cuts at pauses into clips of about 3 to 10 seconds<br/>Send to Whisper: clip audio (16 kHz). Get: its text<br/>Every 3rd clip is held out to judge, never used as a reference,<br/>so copying one clip is not enough to score well"]
-    C["<b>3 · SHORTLIST</b><br/>Send to WavLM: each reference clip. Get: a voice embedding<br/>Keep the clips closest to the average (cosine similarity)<br/>Max 5 (Quick) or 10 (Thorough)"]
-    D["<b>4 · TEST each shortlisted clip</b><br/>Send to OmniVoice: clip audio + transcript + test sentence<br/>Get: cloned audio (16 steps)<br/>Voice check: WavLM compares it with held-out clips<br/>Word check: Whisper text is compared with the sentence<br/>3 sentences (Quick) or 6 (Thorough)"]
-    E["<b>5 · RANK</b><br/>similarity - 0.5 x word error rate<br/>Top 3 references stored"]
-    F["<b>6 · SAVE</b><br/>Best reference reads a fixed greeting<br/>Scored by WavLM, Whisper, UTMOS<br/>Match % is relative to how alike your held-out clips are<br/>You keep or discard it"]
-    G["<b>7 · GENERATE</b><br/>Send to OmniVoice: new text + speed + top reference<br/>Get: WAV in data/outputs/ (32 steps, no search or training)"]
-    A --> B --> C --> D --> E --> F --> G
+sequenceDiagram
+    actor You
+    participant Mimic
+    participant Whisper
+    participant WavLM
+    participant OmniVoice
+
+    You->>Mimic: Recording
+    Mimic->>Whisper: Clips
+    Whisper-->>Mimic: Transcripts
+    Mimic->>WavLM: Reference clips
+    WavLM-->>Mimic: Voice embeddings
+    Note over Mimic: Shortlist
+
+    loop Each shortlisted clip
+        Mimic->>OmniVoice: Clip + transcript + test sentence
+        OmniVoice-->>Mimic: Cloned audio
+        Mimic->>WavLM: Cloned + held-out audio
+        WavLM-->>Mimic: Voice embeddings
+        Mimic->>Whisper: Cloned audio
+        Whisper-->>Mimic: Text
+    end
+
+    Note over Mimic: Rank
+    Mimic-->>You: Preview
+    You->>Mimic: Save or discard
 ```
+
+### Generate speech
+
+```mermaid
+sequenceDiagram
+    actor You
+    participant Mimic
+    participant OmniVoice
+
+    You->>Mimic: New text + speed
+    Mimic->>OmniVoice: Saved reference + transcript + text
+    OmniVoice-->>Mimic: Audio
+    Mimic-->>You: WAV file
+```
+
+- **Held out:** every third clip is never used as a reference (so copying one clip is not enough to score well).
+- **Shortlist:** the clips closest to your average voice embedding (5 for Quick, 10 for Thorough).
+- **Rank:** `similarity - 0.5 × word error rate`.
 
 ## The harness
 
-The harness is the test loop around the model (steps 2 to 5).
+The harness is the test loop around the model (shortlist, test and rank).
 
 | Job | Tool |
 | --- | --- |
