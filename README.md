@@ -1,114 +1,79 @@
 # Mimic
 
-Mimic is a local app that turns a short recording of your voice into a reusable text-to-speech voice.
+A local app that clones your voice. Record yourself, then type text and hear it in your voice. Recordings and saved voices stay on your machine.
 
-You record yourself once, Mimic tests which parts of that recording work best with the speech model, and then you can type text and hear it in your voice. Your recordings and saved voices stay on your computer.
+## Run it
 
-## What it looks like
-
-Here is a short walkthrough of the real UI. It only switches tabs and types demo text; it does not record or generate audio.
-
-![Mimic UI walkthrough](assets/mimic-ui.gif)
-
-## Start it
-
-Requirements: Python 3.11+.
+Needs Python 3.11, 3.12 or 3.13.
 
 ```bash
 make run
 ```
 
-This creates the virtual environment, installs the dependencies, and opens the Gradio app at `http://127.0.0.1:7860`.
+Open `http://127.0.0.1:7860`. The first run downloads the models, so it takes a few minutes.
 
-The first run may download the speech, transcription, and evaluation models. That can take a few minutes.
+1. **Create**: record or upload 2 to 3 minutes of speech, then save the voice if the preview sounds right.
+2. **Speak**: pick the voice, type text, get a WAV file.
 
-## The simple workflow
+## How it works
 
-### 1. Record
-
-Open the **Create** tab. Read the supplied script at a relaxed pace for about two to three minutes, or upload a similar recording. Give the voice a name and choose **Quick** or **Thorough**.
-
-### 2. Let Mimic find a good reference
-
-Mimic does not blindly use the first few seconds of your recording. It cuts the recording into short clips, checks them, and tries several clips as references for the speech model.
-
-### 3. Listen and decide
-
-The app creates a preview, shows a few measurements, and lets you type a sentence to try. Save the voice if it sounds good, or discard it and record again.
-
-### 4. Use the voice
-
-Open **Speak**, choose a saved voice, type what it should say, and generate a WAV file. You can change the speaking speed.
-
-## How the pipeline works
+Read from the bottom up.
 
 ```text
-your recording
-      ↓
-quality check and split into short clips
-      ↓
-transcribe each clip
-      ↓
-keep some clips for testing; use the rest as candidate references
-      ↓
-try each candidate with the speech model
-      ↓
-compare the generated audio with your held-out clips
-      ↓
-keep the best reference, make a preview, and let you save it
-      ↓
-saved voice + typed text → generated speech
+                  /\
+                 /  \
+                / SAVE \
+               /--------\
+              /   RANK   \
+             /------------\
+            /     TEST     \
+           /----------------\
+          /    SHORTLIST     \
+         /--------------------\
+        /   CUT + TRANSCRIBE   \
+       /------------------------\
+      /      YOUR RECORDING      \
+     /____________________________\
 ```
 
-More concretely:
+No model is trained. Mimic finds the clip of your voice that works best as a reference for an existing model.
 
-1. Mimic checks the recording for length, noise, silence, and clipping.
-2. It splits speech into clips of roughly three to ten seconds and transcribes each clip with Whisper.
-3. It marks about one third of the clips as **held out**. Those clips are never used to create a voice prompt.
-4. The remaining clips become candidate references. Mimic tries the candidates with a few fixed probe sentences.
-5. Each generated probe is scored against the held-out recordings using speaker similarity and word error rate.
-6. The best candidate becomes the preview voice. You can test your own sentence, save the voice, and use it later.
+1. **Your recording**: checked for length, noise, silence and clipping.
+2. **Cut + transcribe**: `librosa` splits it at pauses into clips of about 3 to 10 seconds, and Whisper (`small.en`) transcribes them. Every third clip is **held out** and never used as a reference.
+3. **Shortlist**: the remaining clips that sound most like your average voice are kept.
+4. **Test**: OmniVoice clones from each shortlisted clip and reads the same fixed sentences.
+5. **Rank**: each clip gets `similarity - 0.5 × word error rate`. The top 3 are stored.
+6. **Save**: the best one makes a preview. You keep it or discard it.
 
-## What the harness means
+## The harness
 
-The word “harness” describes the testing loop around the speech model. Mimic is not training a new speech model from scratch. It is testing how to use an existing model well for one person.
+The harness is the test loop around the model (steps 2 to 5).
 
-The important protection is the held-out audio:
+| Job | Tool |
+| --- | --- |
+| Speech generation | OmniVoice (`k2-fsa/OmniVoice`) |
+| Transcription | Whisper (`openai/whisper-small.en`) |
+| Voice similarity | WavLM (`microsoft/wavlm-base-plus-sv`) against the held-out clips |
+| Word error rate | `jiwer` |
+| Naturalness (preview only, optional) | UTMOS |
+| UI | Gradio |
+| Storage | SQLite (`data/mimic.db`) and files in `data/presets/` |
 
-- **Prompt clips** are allowed to influence the generated voice.
-- **Held-out clips** are kept separate and are used only for evaluation.
+| Mode | Clips tested (max) | Sentences per clip |
+| --- | --- | --- |
+| Quick | 5 | 3 |
+| Thorough | 10 | 6 |
 
-That separation answers a useful question: does the generated voice sound like the speaker in general, or did it only copy the one clip it was given?
+The match percentage is relative to how consistent your own held-out clips are. It is not comparable across people or systems.
 
-The match percentage is calibrated against the consistency of the same recording. It is not a universal voice-cloning score and should not be compared with numbers from another person or another system. Word error rate measures whether the model said the intended words. Naturalness is optional and may be unavailable if its model is not installed.
+## Limits
 
-## Is there anything novel?
-
-Mimic does not claim a new voice-synthesis model. The practical idea is the workflow:
-
-- test several references instead of trusting one arbitrary clip;
-- score them against recordings that were not used as prompts;
-- calibrate the result against the speaker’s own recording;
-- let the user hear and reject the result before saving it.
-
-That makes the result easier to inspect than “record once, run the model, hope it sounds right.” The novelty, if any, is in this product-level evaluation loop, not in inventing a new TTS architecture.
-
-## What is stored locally
-
-Mimic stores saved voice metadata in `data/mimic.db` and audio/prompt files under `data/presets/`. The app does not require a hosted account or a remote voice service.
-
-## Current limits
-
-- English is the supported language.
-- OmniVoice is the working speech engine. The Qwen3 adapter is only a stub.
-- A quiet, clear recording gives better results than a noisy or clipped one.
-- The first run may download large models.
-- The planned per-user LoRA training path is not implemented.
+English only. OmniVoice is the only working engine (Qwen3 is a stub).
 
 ## Development
 
 ```bash
-make test       # run the tests
-make clean      # remove Python caches
-make distclean  # remove caches and the virtual environment
+make test       # run tests
+make clean      # remove caches
+make distclean  # remove caches and the virtualenv
 ```
