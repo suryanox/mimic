@@ -19,49 +19,16 @@ Open `http://127.0.0.1:7860`. The first run downloads the models, so it takes a 
 
 No model is trained. Mimic finds the clip of your voice that works best as a reference for an existing model. Read from the bottom up.
 
-```text
-               +-----------------------------------------------+
-               |                  7. GENERATE                  |
-               |      SEND to OmniVoice: new text + speed      |
-               |   + saved #1 reference (audio + transcript)   |
-               |           GET: WAV in data/outputs/           |
-               |       32 steps. No search, no training.       |
-              ++-----------------------------------------------++
-              |                     6. SAVE                     |
-              |     SEND: best reference + a fixed greeting     |
-              |                GET: preview audio               |
-              |         Score it: WavLM, Whisper, UTMOS         |
-              |        Match % = compared with how alike        |
-              |      your held-out clips are to each other      |
-              |            You keep it or discard it.           |
-            +-+-------------------------------------------------+-+
-            |                       5. RANK                       |
-            |      score = similarity - 0.5 x word error rate     |
-            |             Top 3 references are stored.            |
-     +------+-----------------------------------------------------+------+
-     |                4. TEST  (for each shortlisted clip)               |
-     |   SEND to OmniVoice: clip audio + its transcript + test sentence  |
-     |                GET: cloned audio (16 steps, faster)               |
-     |    Voice check: cloned audio -> WavLM -> compare with held-out    |
-     |   Word check:  cloned audio -> Whisper -> compare with sentence   |
-     |                3 sentences (Quick) or 6 (Thorough)                |
-    ++-------------------------------------------------------------------++
-    |                             3. SHORTLIST                            |
-    |                  SEND to WavLM: each reference clip                 |
-    |        GET: a voice embedding (numbers describing the voice)        |
-    |      Keep the clips closest to the average (cosine similarity)      |
-    |                    Max 5 (Quick) or 10 (Thorough)                   |
-  +-+---------------------------------------------------------------------+-+
-  |                           2. CUT + TRANSCRIBE                           |
-  |        librosa cuts at pauses into clips of about 3 to 10 seconds       |
-  |       SEND to Whisper: each clip's audio (16 kHz)   GET: its text       |
-  |     Every 3rd clip is HELD OUT: used to judge, never as a reference,    |
-  |             so copying one clip is not enough to score well             |
-+-+-------------------------------------------------------------------------+-+
-|                              1. YOUR RECORDING                              |
-|                           2 to 3 minutes of speech                          |
-|               Checked for length, noise, silence and clipping               |
-+-----------------------------------------------------------------------------+
+```mermaid
+flowchart BT
+    A["<b>1 · YOUR RECORDING</b><br/>2 to 3 minutes of speech<br/>Checked for length, noise, silence and clipping"]
+    B["<b>2 · CUT + TRANSCRIBE</b><br/>librosa cuts at pauses into clips of about 3 to 10 seconds<br/>Send to Whisper: clip audio (16 kHz). Get: its text<br/>Every 3rd clip is held out to judge, never used as a reference,<br/>so copying one clip is not enough to score well"]
+    C["<b>3 · SHORTLIST</b><br/>Send to WavLM: each reference clip. Get: a voice embedding<br/>Keep the clips closest to the average (cosine similarity)<br/>Max 5 (Quick) or 10 (Thorough)"]
+    D["<b>4 · TEST each shortlisted clip</b><br/>Send to OmniVoice: clip audio + transcript + test sentence<br/>Get: cloned audio (16 steps)<br/>Voice check: WavLM compares it with held-out clips<br/>Word check: Whisper text is compared with the sentence<br/>3 sentences (Quick) or 6 (Thorough)"]
+    E["<b>5 · RANK</b><br/>similarity - 0.5 x word error rate<br/>Top 3 references stored"]
+    F["<b>6 · SAVE</b><br/>Best reference reads a fixed greeting<br/>Scored by WavLM, Whisper, UTMOS<br/>Match % is relative to how alike your held-out clips are<br/>You keep or discard it"]
+    G["<b>7 · GENERATE</b><br/>Send to OmniVoice: new text + speed + top reference<br/>Get: WAV in data/outputs/ (32 steps, no search or training)"]
+    A --> B --> C --> D --> E --> F --> G
 ```
 
 ## The harness
