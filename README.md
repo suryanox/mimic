@@ -39,11 +39,12 @@ Read from the bottom up.
 No model is trained. Mimic finds the clip of your voice that works best as a reference for an existing model.
 
 1. **Your recording**: checked for length, noise, silence and clipping.
-2. **Cut + transcribe**: `librosa` splits it at pauses into clips of about 3 to 10 seconds, and Whisper (`small.en`) transcribes them. Every third clip is **held out** and never used as a reference.
-3. **Shortlist**: the remaining clips that sound most like your average voice are kept.
+2. **Cut + transcribe**: `librosa` splits it at pauses into clips of about 3 to 10 seconds, and Whisper (`small.en`) transcribes them. Every third clip is **held out** and never used as a reference (so a clone is judged on sounding like you, not on copying one clip).
+3. **Shortlist**: the remaining clips that sound most like your average voice are kept (WavLM embeds each clip, and the closest to the average by cosine similarity win: 5 for Quick, 10 for Thorough).
 4. **Test**: OmniVoice clones from each shortlisted clip and reads the same fixed sentences.
 5. **Rank**: each clip gets `similarity - 0.5 × word error rate`. The top 3 are stored.
 6. **Save**: the best one makes a preview. You keep it or discard it.
+7. **Generate**: type new text and get a WAV (the saved #1 reference and your text go to OmniVoice, with no new search or training).
 
 ## The harness
 
