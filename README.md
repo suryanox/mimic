@@ -89,6 +89,16 @@ The harness is the test loop around the model (shortlist, test and rank).
 
 The match percentage is relative to how consistent your own held-out clips are. It is not comparable across people or systems.
 
+## How OmniVoice works
+
+It is a text-to-speech model that copies a voice from a short reference clip and its transcript, without training on you.
+Speech is represented as audio tokens: the model starts with the new part hidden and fills it in over several steps (16 in testing, 32 for final audio), guided by your text and reference.
+
+## What is stored
+
+SQLite (`data/mimic.db`) holds three tables: `presets` (each voice, its status and scores), `prompts` (the top 3 references and scores) and `clips` (transcripts, timings, held-out flag).
+Audio and encoded references are files in `data/presets/<id>/`, and the database keeps their paths. A new voice starts as a draft and is marked saved when you keep it.
+
 ## Limits
 
 English only. OmniVoice is the only working engine (Qwen3 is a stub).
