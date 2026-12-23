@@ -12,8 +12,8 @@ make run
 
 Open `http://127.0.0.1:7860`. The first run downloads the models, so it takes a few minutes.
 
-1. **Create**: record or upload 2 to 3 minutes of speech, then save the voice if the preview sounds right.
-2. **Speak**: pick the voice, type text, get a WAV file.
+1. **New voice**: record or upload 2 to 3 minutes of speech, then save the voice if the preview sounds right.
+2. **Generate**: pick the voice, type text, get a WAV file.
 
 ## How it works
 
